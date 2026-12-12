@@ -1,0 +1,53 @@
+/*
+ * color-code.css: optional companion stylesheet for blocks made by
+ * @royalfig/color-code.
+ *
+ * Blocks need no CSS to render: every color is inline, dark first, with
+ * light-dark() picking light or dark from the block's color-scheme (the OS
+ * preference by default). This file only styles the copy button a site script
+ * injects into .cc-code-header.
+ *
+ * To fit a host site, set any of these on :root (or an ancestor). They are
+ * inherited, so no !important is needed:
+ *
+ *   --cc-scheme       light dark (default: follow OS) | light | dark
+ *   --cc-font-family  default ui-monospace,…,monospace
+ *   --cc-font-size    default 13px
+ *   --cc-line-height  default 1.5
+ *   --cc-label-size   default 12px (language label)
+ *
+ * Example for a site whose toggle sets html[data-mode]:
+ *
+ *   [data-mode='light'] { --cc-scheme: light; }
+ *   [data-mode='dark'] { --cc-scheme: dark; }
+ *   @media print { :root { --cc-scheme: light; } }
+ */
+
+.cc-code-header {
+  position: relative;
+}
+
+.cc-code-copy {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  opacity: 0.55;
+  translate: 0 -50%;
+  transition: opacity 200ms ease;
+}
+
+.cc-code-copy:hover,
+.cc-code-copy:focus-visible {
+  opacity: 1;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "color-code-webhook",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cloudflare Worker: Ghost webhook → ColorCode Pro highlighting of a post's code cards",
+  "scripts": {
+    "build:deps": "pnpm --filter \"color-code-webhook^...\" run build",
+    "dev": "pnpm run build:deps && wrangler dev",
+    "deploy": "pnpm run build:deps && wrangler deploy",
+    "check:bundle": "pnpm run build:deps && wrangler deploy --dry-run --outdir dist",
+    "type-check": "pnpm run build:deps && tsc --noEmit"
+  },
+  "dependencies": {
+    "@royalfig/color-code": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.50.0"
+  }
+}

@@ -173,9 +173,7 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
 
   const activeTheme = resolvedTheme === 'dark' ? themePair.dark : themePair.light
 
-  // UI color variables for both schemes, as bare `--var: value;` declarations
-  // (wrapper "none"). The copy-snippet CSS scopes these to .cc-light / .cc-dark
-  // so a copied block is styled without the app's runtime injection.
+  // UI palettes for both schemes; their surfaces seed the pre-paint background.
   const uiVarsPair = useMemo(() => {
     const make = (isDarkMode: boolean) => {
       const uiPalette = createPalettes({
@@ -186,15 +184,7 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
         isUiMode: true,
         isDarkMode,
       })
-      return {
-        css: generateCssVariables(uiPalette, {
-          format: 'hex',
-          isUiMode: true,
-          wrapper: 'none',
-          style: paletteStyle,
-        }),
-        palette: uiPalette,
-      }
+      return { palette: uiPalette }
     }
     return { light: make(false), dark: make(true) }
   }, [baseColor, paletteKind, paletteStyle])

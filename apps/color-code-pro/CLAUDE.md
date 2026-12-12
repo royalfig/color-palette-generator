@@ -39,8 +39,9 @@ and renders live-highlighted code.
 - Shiki highlighter is initialized once as a module-level promise (`highlighterPromise`) with all supported languages
   pre-loaded. Themes are added lazily via `highlighter.codeToHtml` (Shiki v4 accepts a `ThemeRegistration` object
   directly).
-- The "Copy" button outputs a custom HTML snippet (`codeWrapper`) — not raw code — intended for embedding in other
-  sites.
+- The "Copy" button outputs an HTML snippet from `renderCodeBlock` in `@royalfig/color-code`, the same markup the CLI
+  and Ghost webhook produce. It's dark-first, switches with `light-dark()`, and needs no CSS. Change the snippet markup
+  in that package, not here. Grammar loaders (`LANG_LOADERS`) also come from there.
 - Prettier runs in-browser (all plugins imported from `prettier/plugins/*`) for the Format button. Not all languages
   support formatting (Python and BASH are excluded from `LANG_PRETTIER`).
 - Path alias `@/` maps to `src/` (configured in `vite.config.ts` and `tsconfig.app.json`).

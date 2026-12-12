@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "color-code-webhook",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "vars": {
+    // Public Ghost site URL (no trailing /ghost).
+    "GHOST_URL": "https://ryan-feigenbaum.ghost.io",
+    // The same three settings as the ColorCode Pro UI.
+    "BASE_COLOR": "#e85d75",
+    "PALETTE_KIND": "tri",
+    "PALETTE_STYLE": "circle",
+  },
+  // Secrets (set with `wrangler secret put <NAME>`):
+  //   GHOST_ADMIN_API_KEY  Admin API key "id:secret" from a Ghost custom integration
+  //   WEBHOOK_SECRET       the secret given to the Ghost webhook(s)
+}

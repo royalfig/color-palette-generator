@@ -1,12 +1,12 @@
 import { Button, IconButton } from '@/components/Button/Button'
 import { useTheme } from '@/hooks/useTheme'
 import { useThemeDownload } from '@/hooks/useThemeDownload'
-import baseCss from '@/lib/base.css?raw'
+import snippetCss from '@royalfig/color-code/color-code.css?raw'
 import baseJs from '@/lib/base.js?raw'
 import { Menu } from '@base-ui/react/menu'
 import { Switch } from '@base-ui/react/switch'
 import { ArrowSquareOutIcon, CircleIcon, DownloadSimpleIcon, GearIcon } from '@phosphor-icons/react'
-import { useCallback, useId } from 'react'
+import { useId } from 'react'
 import './SettingsMenu.css'
 import './SnippetSwitch.css'
 
@@ -52,14 +52,11 @@ function PaletteMark({ colors, size = 18 }: { colors: string[]; size?: number })
 }
 
 export function SettingsMenu() {
-  const { paletteKind, paletteStyle, uiVarsPair, palette, baseColor, mode, setMode } = useTheme()
+  const { paletteKind, paletteStyle, palette, baseColor, mode, setMode } = useTheme()
   const { downloadFile } = useThemeDownload()
 
-  const downloadCss = useCallback(() => {
-    const scope = (selector: string, vars: string) => `${selector} {\n${vars.replace(/^/gm, '  ')}\n}`
-    const css = [scope('.cc-light', uiVarsPair.light.css), scope('.cc-dark', uiVarsPair.dark.css), baseCss].join('\n\n')
-    downloadFile(css, 'color-code-base.css', 'text/css')
-  }, [uiVarsPair, downloadFile])
+  // Snippets need no CSS to render; this only styles the copy button base.js adds.
+  const downloadCss = () => downloadFile(snippetCss, 'color-code-base.css', 'text/css')
 
   return (
     <Menu.Root>
