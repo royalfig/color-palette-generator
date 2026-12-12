@@ -103,13 +103,11 @@ export async function highlightGhostDoc(
       rethemed: 0,
       reverted: 0,
       skippedRestricted: 0,
-      legacy: [],
       changed: false,
       slug: doc.slug,
     }
   }
-  // Hand-pasted embeds are left to a reviewed CLI run (see its --dry-run list).
-  const result = await transformLexical(doc.lexical, themes, { legacy: false })
+  const result = await transformLexical(doc.lexical, themes)
   if (result.changed) {
     await api(opts, `${resource}/${id}/`, {
       method: 'PUT',
