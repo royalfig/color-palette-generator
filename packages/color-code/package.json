@@ -1,0 +1,38 @@
+{
+  "name": "@royalfig/color-code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Programmatic ColorCode Pro: render highlighted code blocks and rewrite Ghost posts (CLI + webhook core)",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "color-code": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./color-code.css": "./color-code.css"
+  },
+  "files": [
+    "dist",
+    "color-code.css"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/cli.ts --format esm --dts --clean",
+    "dev": "tsup src/index.ts src/cli.ts --format esm --dts --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@royalfig/color-palette-pro": "workspace:*",
+    "@shikijs/langs": "^4.3.0",
+    "shiki": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.4",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,94 @@
+/*
+ * color-code.css: companion stylesheet for blocks made by @royalfig/color-code.
+ *
+ * Blocks carry inline light colors (correct anywhere, including email) plus
+ * their dark colors as custom properties:
+ *   frame:  --cc-dark-bg, --cc-dark-outline, --cc-dark-fg
+ *   tokens: --shiki-dark, --shiki-dark-bg (+ font-style/weight/decoration)
+ * This file switches to those when the page is dark. !important is needed to
+ * beat the inline light colors.
+ *
+ * Dark is either html[data-mode="dark"] (set by the theme's toggle) or, with no
+ * data-mode set yet, the OS preference. Screen only: print always gets the
+ * light colors. Typography is left to the host theme.
+ */
+
+.cc-code {
+  position: relative;
+}
+
+.cc-code-header {
+  position: relative;
+}
+
+/* ---- Dark: theme toggle (screen only: print stays light, like the theme) */
+@media screen {
+  :root[data-mode='dark'] .cc-code {
+    background: var(--cc-dark-bg) !important;
+    border-color: var(--cc-dark-outline) !important;
+  }
+
+  :root[data-mode='dark'] .cc-code-header {
+    color: var(--cc-dark-fg) !important;
+    background: var(--cc-dark-bg) !important;
+    border-color: var(--cc-dark-outline) !important;
+  }
+
+  :root[data-mode='dark'] .cc-code .shiki,
+  :root[data-mode='dark'] .cc-code .shiki span {
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    color: var(--shiki-dark) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+
+/* ---- Dark: OS preference, before/without the toggle (screen only) ---- */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-mode]) .cc-code {
+    background: var(--cc-dark-bg) !important;
+    border-color: var(--cc-dark-outline) !important;
+  }
+
+  :root:not([data-mode]) .cc-code-header {
+    color: var(--cc-dark-fg) !important;
+    background: var(--cc-dark-bg) !important;
+    border-color: var(--cc-dark-outline) !important;
+  }
+
+  :root:not([data-mode]) .cc-code .shiki,
+  :root:not([data-mode]) .cc-code .shiki span {
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    color: var(--shiki-dark) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+
+/* ---- Copy button (injected by the theme's script into .cc-code-header) - */
+.cc-code-copy {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  opacity: 0.55;
+  translate: 0 -50%;
+  transition: opacity 200ms ease;
+}
+
+.cc-code-copy:hover,
+.cc-code-copy:focus-visible {
+  opacity: 1;
+}

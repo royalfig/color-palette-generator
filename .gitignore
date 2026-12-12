@@ -33,3 +33,7 @@ generated-themes
 packages/color-palette-pro/scripts/dump*/
 packages/color-palette-pro/scripts/_audit/
 packages/color-palette-pro/scripts/catalog-*.html
+
+# Cloudflare Workers local state and secrets
+.wrangler/
+.dev.vars*
