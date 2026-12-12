@@ -4,26 +4,34 @@ import { LANG_LOADERS, resolveLang } from './languages'
 import type { ColorCodeThemes } from './theme'
 
 /**
- * Markup contract (shared with the theme's stylesheet and copy-button script):
+ * Markup contract (shared with the host site's stylesheet and copy-button script):
  *
- *   <div class="cc-code" data-cc="1" data-lang="js" style="…light frame…; --cc-dark-*: …">
+ *   <div class="cc-code" data-cc="2" data-lang="js" style="color-scheme:…; …frame…">
  *     <div class="cc-code-header" style="…">js</div>
- *     <pre class="shiki …" style="background-color:…;--shiki-dark-bg:…;color:…;--shiki-dark:…"><code>…</code></pre>
+ *     <pre class="shiki" style="…"><code><span class="line"><span style="color:#D;color:light-dark(#L,#D)">…</span></span>…</code></pre>
  *   </div>
  *   [<figcaption class="cc-code-caption">…</figcaption>]  (inside a <figure> when captioned)
  *
- * Light colors are inline literals, so the block renders correctly anywhere,
- * email included. Dark colors ride along as custom properties; the site's
- * stylesheet (color-code.css) swaps to them for dark mode. No font-family or
- * font-size is set: the host theme owns typography. No copy button in the
- * markup either: the host theme injects one into .cc-code-header on the web,
- * so email never shows a dead button.
+ * Every color is written twice: a plain dark value, then light-dark(light, dark).
+ * Clients that don't understand light-dark() (most email, old browsers,
+ * sanitizers) keep the plain dark one, so dark is the default. Browsers resolve
+ * light-dark() from the block's color-scheme, which is
+ * `var(--cc-scheme, light dark)`: it follows the OS unless the host sets
+ * --cc-scheme, e.g. `[data-mode="dark"] { --cc-scheme: dark }`.
  *
- * `data-cc="1"` marks a block this package made. Its source is recoverable from
- * the <pre> text, so reruns can re-theme it and --revert can restore the card.
+ * Typography uses the same pattern: plain default, then var(--cc-…, default),
+ * so a host can restyle it without !important:
+ *   --cc-font-family  --cc-font-size  --cc-line-height  --cc-label-size
+ *
+ * No copy button in the markup: the host injects one into .cc-code-header on
+ * the web, so email never shows a dead button.
+ *
+ * `data-cc` marks a block this package made (the number is the markup version).
+ * Its source is recoverable from the <pre> text, so reruns can re-theme it and
+ * --revert can restore the card.
  */
 export const MARKER_ATTR = 'data-cc'
-export const MARKUP_VERSION = '1'
+export const MARKUP_VERSION = '2'
 
 let highlighterPromise: Promise<HighlighterCore> | undefined
 const langPromises = new Map<string, Promise<void>>()
@@ -53,9 +61,8 @@ function hash(s: string) {
 }
 
 /**
- * Register a theme under a name derived from its contents. The name shows up in
- * the <pre> class list, so it must be the same on every run for identical
- * settings (that is what lets a rerun detect "nothing changed").
+ * Register a theme under a name derived from its contents, so a settings change
+ * registers fresh colors while identical settings reuse the loaded theme.
  */
 async function ensureTheme(h: HighlighterCore, theme: ThemeRegistration, scheme: 'light' | 'dark') {
   const name = `cc-${scheme}-${hash(JSON.stringify(theme))}`
@@ -77,7 +84,45 @@ export interface RenderInput {
   caption?: string
 }
 
-/** Highlight one code block into the self-contained hybrid markup. */
+const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+
+/** `prop:dark;prop:light-dark(light,dark)`, the dark-first color pair. */
+const ld = (prop: string, light: string, dark: string) => `${prop}:${dark};${prop}:light-dark(${light},${dark});`
+
+/** `prop:fallback;prop:var(--name,fallback)`, a host-overridable default. */
+const tunable = (prop: string, name: string, fallback: string) =>
+  `${prop}:${fallback};${prop}:var(${name},${fallback});`
+
+/**
+ * Rewrite one Shiki style attribute (from defaultColor 'light-dark()') into the
+ * compact dark-first form: drop the --shiki-* variables, add plain dark
+ * fallbacks, and turn font-style/weight/decoration into real properties.
+ */
+function compactStyle(style: string): string {
+  const decl = new Map<string, string>()
+  for (const part of style.split(';')) {
+    const i = part.indexOf(':')
+    if (i > 0) decl.set(part.slice(0, i).trim(), part.slice(i + 1).trim())
+  }
+  let out = ''
+  for (const prop of ['color', 'background-color']) {
+    const m = decl.get(prop)?.match(/^light-dark\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/)
+    if (m) out += ld(prop, m[1], m[2])
+    else if (decl.has(prop)) out += `${prop}:${decl.get(prop)};`
+  }
+  // Shiki only exposes these as variables; light and dark themes share them.
+  for (const [prop, key] of [
+    ['font-style', 'font-style'],
+    ['font-weight', 'font-weight'],
+    ['text-decoration', 'text-decoration'],
+  ]) {
+    const v = decl.get(`--shiki-dark-${key}`) ?? decl.get(`--shiki-light-${key}`)
+    if (v) out += `${prop}:${v};`
+  }
+  return out.replace(/;$/, '')
+}
+
+/** Highlight one code block into the self-contained, dark-first markup. */
 export async function renderCodeBlock(input: RenderInput, themes: ColorCodeThemes): Promise<string> {
   const h = await getHighlighter()
   const lang = resolveLang(input.language)
@@ -85,24 +130,35 @@ export async function renderCodeBlock(input: RenderInput, themes: ColorCodeTheme
   const light = await ensureTheme(h, themes.light as ThemeRegistration, 'light')
   const dark = await ensureTheme(h, themes.dark as ThemeRegistration, 'dark')
 
-  const shikiHtml = h.codeToHtml(input.code, {
-    lang,
-    themes: { light, dark },
-    defaultColor: 'light',
-  })
+  const shikiHtml = h
+    .codeToHtml(input.code, { lang, themes: { light, dark }, defaultColor: 'light-dark()' })
+    .replace(/ style="([^"]*)"/g, (_, style: string) => ` style="${compactStyle(style)}"`)
 
   const { light: fl, dark: fd } = themes.frame
   const label = escapeHtml(input.language?.trim() || 'text')
 
   const container =
-    `border:1px solid ${fl.outline};border-radius:8px;overflow:hidden;background:${fl.bg};` +
-    `--cc-dark-outline:${fd.outline};--cc-dark-bg:${fd.bg};--cc-dark-fg:${fd.fg};`
+    tunable('color-scheme', '--cc-scheme', 'light dark') +
+    `border:1px solid ${fd.outline};border-color:light-dark(${fl.outline},${fd.outline});` +
+    `border-radius:8px;overflow:hidden;` +
+    ld('background-color', fl.bg, fd.bg) +
+    tunable('font-family', '--cc-font-family', MONO)
   const header =
-    `padding:8px 12px;background:${fl.bg};border-bottom:1px solid ${fl.outline};color:${fl.fg};` +
+    `padding:8px 12px;border-bottom:1px solid ${fd.outline};border-bottom-color:light-dark(${fl.outline},${fd.outline});` +
+    ld('color', fl.fg, fd.fg) +
+    tunable('font-size', '--cc-label-size', '12px') +
     `font-weight:600;letter-spacing:.05em;text-transform:uppercase;`
-  const pre = `margin:0;padding:16px;overflow-x:auto;white-space:pre;`
+  const pre =
+    `margin:0;padding:16px;overflow-x:auto;white-space:pre;` +
+    tunable('font-size', '--cc-font-size', '13px') +
+    tunable('line-height', '--cc-line-height', '1.5')
 
-  const preHtml = shikiHtml.replace(/(<pre\b[^>]*\bstyle=")/, `$1${pre}`)
+  // Shiki's pre: keep only its compacted colors, prefixed with our layout; drop
+  // the theme-name classes and tabindex noise in favour of a stable class list.
+  const preHtml = shikiHtml.replace(
+    /^<pre\b[^>]*\bstyle="([^"]*)"[^>]*>/,
+    (_, style: string) => `<pre class="shiki" style="${pre}${style}" tabindex="0">`,
+  )
 
   const block =
     `<div class="cc-code" ${MARKER_ATTR}="${MARKUP_VERSION}" data-lang="${escapeHtml(input.language ?? '')}" style="${container}">` +

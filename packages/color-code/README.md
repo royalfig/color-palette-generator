@@ -1,8 +1,8 @@
 # @royalfig/color-code
 
 ColorCode Pro highlighting without the UI. It takes the same three settings (base color, harmony, shape) and produces
-the same themes, as one dual light/dark HTML block per code card. Use it from the CLI for bulk runs with `ghst`, or from
-the Ghost webhook Worker in `apps/color-code-webhook`.
+the same themes, as one HTML block per code card that works in light and dark. Use it from the CLI for bulk runs with
+`ghst`, or from the Ghost webhook Worker in `apps/color-code-webhook`.
 
 ## Settings
 
@@ -39,15 +39,44 @@ color-code css                             # the site stylesheet
 ## Markup
 
 ```html
-<div class="cc-code" data-cc="1" data-lang="js" style="…light frame…;--cc-dark-bg:…;--cc-dark-outline:…;--cc-dark-fg:…">
+<div class="cc-code" data-cc="2" data-lang="js" style="color-scheme:light dark;color-scheme:var(--cc-scheme,light dark);…">
   <div class="cc-code-header" style="…">js</div>
-  <pre class="shiki …" style="background-color:…;--shiki-dark-bg:…;color:…;--shiki-dark:…"><code>…</code></pre>
+  <pre class="shiki" style="…"><code><span class="line"><span style="color:#FF6D85;color:light-dark(#C70448,#FF6D85)">const</span>…</code></pre>
 </div>
 ```
 
-The light colors are inline, so email gets a correct light block. The dark colors are custom properties, and
-`color-code.css` switches to them on `html[data-mode="dark"]`, or by OS preference while `data-mode` is unset. The block
-sets no font-family or font-size, and it has no copy button: the site script adds one to `.cc-code-header`.
+Blocks need no CSS. Every color is written twice: a plain dark value, then `light-dark(light, dark)`.
+
+- **Browsers** (2024+) pick light or dark from the block's `color-scheme`, which follows the OS by default.
+- **Email clients, older browsers and strict sanitizers** keep the plain dark value, so dark is the default.
+
+A host site can adjust a block with these inherited variables (no `!important` needed):
+
+| Variable           | Default                      |
+| ------------------ | ---------------------------- |
+| `--cc-scheme`      | `light dark` (follow the OS) |
+| `--cc-font-family` | `ui-monospace, …, monospace` |
+| `--cc-font-size`   | `13px`                       |
+| `--cc-line-height` | `1.5`                        |
+| `--cc-label-size`  | `12px` (the language label)  |
+
+```css
+/* a site whose dark-mode toggle sets html[data-mode] */
+[data-mode='light'] {
+  --cc-scheme: light;
+}
+[data-mode='dark'] {
+  --cc-scheme: dark;
+}
+@media print {
+  :root {
+    --cc-scheme: light;
+  }
+}
+```
+
+The markup has no copy button, so email never shows a dead one. On the web, a site script adds one to `.cc-code-header`.
+The optional `color-code.css` styles that button.
 
 ## Library
 
