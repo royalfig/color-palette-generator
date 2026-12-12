@@ -36,6 +36,11 @@ export interface TransformResult {
   /** Color-code HTML cards turned back into code cards (revert mode). */
   reverted: number
   /**
+   * Revert mode: cards left as HTML because they have restricted visibility
+   * (members or email only), which a code card can't carry.
+   */
+  skippedRestricted: number
+  /**
    * Hand-pasted ColorCode Pro embeds (no data-cc) found and converted, or
    * reverted. Listed separately so they can be checked by eye.
    */
@@ -46,7 +51,26 @@ export interface TransformResult {
 export interface TransformOptions {
   /** Turn color-code HTML cards back into plain Ghost code cards. */
   revert?: boolean
+  /**
+   * Also convert (or revert) hand-pasted ColorCode Pro embeds. Default true.
+   * The webhook passes false: those are converted only by a reviewed CLI run.
+   */
+  legacy?: boolean
 }
+
+/** Key-order-independent JSON, for comparing visibility settings. */
+const canonical = (v: unknown): string =>
+  v && typeof v === 'object'
+    ? Array.isArray(v)
+      ? `[${v.map(canonical).join(',')}]`
+      : `{${Object.keys(v)
+          .sort()
+          .map(k => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+          .join(',')}}`
+    : JSON.stringify(v)
+
+/** True when an HTML card is shown to everyone, on the web and in email. */
+const isPublic = (card: LexicalNode) => !card.visibility || canonical(card.visibility) === canonical(DEFAULT_VISIBILITY)
 
 function walk(node: LexicalNode, visit: (n: LexicalNode, parent: LexicalNode[], i: number) => void) {
   const kids = node.children
@@ -83,6 +107,8 @@ export async function transformLexical(
   let converted = 0
   let rethemed = 0
   let reverted = 0
+  let skippedRestricted = 0
+  const useLegacy = options.legacy ?? true
   const legacy: TransformResult['legacy'] = []
   const noteLegacy = (p: { language: string; code: string }) =>
     legacy.push({
@@ -99,11 +125,17 @@ export async function transformLexical(
       if (node.type !== 'html') return
       const html = (node as HtmlNode).html
       let parsed = parseCodeBlock(html)
-      if (!parsed) {
+      let isLegacy = false
+      if (!parsed && useLegacy) {
         parsed = parseLegacyCodeBlock(html)
-        if (!parsed) return
-        noteLegacy(parsed)
+        isLegacy = true
       }
+      if (!parsed) return
+      if (!isPublic(node)) {
+        skippedRestricted++
+        return
+      }
+      if (isLegacy) noteLegacy(parsed)
       const card: CodeBlockNode = {
         type: 'codeblock',
         version: 1,
@@ -132,7 +164,7 @@ export async function transformLexical(
       const parsed = parseCodeBlock(card.html)
       if (!parsed) {
         // A hand-pasted embed from the UI: re-render it as a marked block.
-        const old = parseLegacyCodeBlock(card.html)
+        const old = useLegacy ? parseLegacyCodeBlock(card.html) : null
         if (!old) return
         noteLegacy(old)
         jobs.push(
@@ -154,5 +186,13 @@ export async function transformLexical(
 
   await Promise.all(jobs)
   const changed = converted + rethemed + reverted + (options.revert ? 0 : legacy.length) > 0
-  return { lexical: changed ? JSON.stringify(doc) : lexical, converted, rethemed, reverted, legacy, changed }
+  return {
+    lexical: changed ? JSON.stringify(doc) : lexical,
+    converted,
+    rethemed,
+    reverted,
+    skippedRestricted,
+    legacy,
+    changed,
+  }
 }

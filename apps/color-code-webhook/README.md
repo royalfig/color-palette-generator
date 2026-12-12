@@ -11,7 +11,7 @@ A Cloudflare Worker that highlights a Ghost post's code cards whenever the post 
    ```bash
    pnpm wrangler secret put GHOST_ADMIN_API_KEY
    pnpm wrangler secret put WEBHOOK_SECRET      # any long random string
-   pnpm deploy
+   pnpm run deploy
    ```
 4. Create a webhook on that integration for each of the events below. Use the Worker URL as the target and the same
    secret. With ghst:
@@ -23,6 +23,11 @@ A Cloudflare Worker that highlights a Ghost post's code cards whenever the post 
 
 ## Behaviour and caveats
 
+- Use `pnpm run deploy`, not `pnpm deploy` (that's pnpm's own built-in command). The scripts build the workspace
+  packages the Worker imports first, so a fresh clone deploys without a separate build.
+- Hand-pasted ColorCode Pro embeds are **not** converted by the Worker. Convert them with a reviewed CLI run
+  (`color-code ghost --dry-run`, then `color-code ghost`).
+
 - Each request gets a 202 immediately (Ghost waits at most 2s) and the work runs in `waitUntil`. Results are in the
   Worker logs.
 - The Worker re-reads the post and saves with that `updated_at`, so a concurrent edit makes the save fail instead of
@@ -33,4 +38,4 @@ A Cloudflare Worker that highlights a Ghost post's code cards whenever the post 
 - If the editor is still open on the post after the Worker saves it, Ghost reports a conflict on your next save. Reload
   the editor.
 
-`pnpm check:bundle` reports the bundle size (about 430 KiB gzipped).
+`pnpm run check:bundle` reports the bundle size (about 430 KiB gzipped).

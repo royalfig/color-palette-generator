@@ -32,12 +32,16 @@ color-code css                             # the site stylesheet
 - Each Ghost **code card** becomes an **HTML card** holding the highlighted block. The language and caption are kept.
 - Earlier blocks made this way (`data-cc="1"`) are re-rendered from their own source, so changing the settings and
   rerunning re-themes every post.
+- Each post is saved with the `updated_at` that was read, so a post edited during a run is skipped (and reported), not
+  overwritten.
 - Running again with the same settings changes nothing. That is what keeps the webhook from looping.
-- `--revert` turns the blocks back into code cards, with the code unchanged.
+- `--revert` turns the blocks back into code cards, with the code unchanged. Cards restricted to members or email are
+  kept as HTML, because a code card can't carry that restriction.
 - Snippets pasted in by hand from the ColorCode Pro UI before `data-cc` existed are converted too, including old dual
   light/dark snippets, which become one block. Their code comes from the `<pre>` text and their language from
   `data-lang` (or the header label). `--dry-run` lists them separately so you can check them first, and `--revert` turns
-  them into code cards. A dual snippet whose light and dark copies differ is left alone.
+  them into code cards. The webhook leaves them alone; only the CLI converts them. A dual snippet whose light and dark
+  copies differ is left alone.
 
 ## Markup
 

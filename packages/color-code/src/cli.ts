@@ -104,6 +104,7 @@ interface GhostDoc {
   id: string
   slug: string
   lexical: string | null
+  updated_at: string
 }
 
 async function ghostCommand() {
@@ -113,16 +114,35 @@ async function ghostCommand() {
   const dry = values['dry-run']
 
   const filters = [values.filter, values.slug?.length ? `slug:[${values.slug.join(',')}]` : undefined].filter(Boolean)
-  const listArgs = [kind, 'list', '--limit', 'all', '--formats', 'lexical', '--fields', 'id,slug,lexical']
-  if (filters.length) listArgs.push('--filter', filters.join('+'))
+  const listArgs = [kind, 'list', '--limit', 'all', '--formats', 'lexical', '--fields', 'id,slug,lexical,updated_at']
+  // With several parts, parenthesize each: NQL's AND (+) binds tighter than OR
+  // (,), so an ungrouped "a,b+slug:[x]" would mean a OR (b AND slug). A lone
+  // part stays bare: Ghost ignores a filter that is one parenthesized group
+  // and returns every post.
+  if (filters.length) listArgs.push('--filter', filters.length > 1 ? filters.map(f => `(${f})`).join('+') : filters[0]!)
   const tmp = await mkdtemp(join(tmpdir(), 'color-code-'))
   let touched = 0
+  const stale: string[] = []
+  let restricted = 0
   const legacyFound: string[] = []
   try {
     const docs = (JSON.parse(await ghst(listArgs, tmp)) as Record<string, GhostDoc[]>)[key] ?? []
+    // Never write outside an explicit --slug list, whatever the filter matched.
+    if (values.slug?.length) {
+      const extra = docs.filter(d => !values.slug!.includes(d.slug)).map(d => d.slug)
+      if (extra.length) {
+        throw new Error(
+          `Filter matched ${key} outside --slug (${extra.slice(0, 5).join(', ')}${extra.length > 5 ? ', …' : ''}); nothing written.`,
+        )
+      }
+    }
     for (const doc of docs) {
       if (!doc.lexical) continue
       const r = await transformLexical(doc.lexical, themes, { revert: values.revert })
+      if (r.skippedRestricted) {
+        restricted += r.skippedRestricted
+        console.error(`${doc.slug}: ${r.skippedRestricted} members/email-only card(s) left as HTML`)
+      }
       if (!r.changed) continue
       touched++
       const what = values.revert
@@ -131,11 +151,22 @@ async function ghostCommand() {
       console.error(`${dry ? '[dry-run] ' : ''}${doc.slug}: ${what}`)
       for (const l of r.legacy) legacyFound.push(`  ${doc.slug} [${l.language || 'text'}] ${l.firstLine.slice(0, 70)}`)
       if (dry) continue
+      // Save with the updated_at we read, so Ghost rejects the write (409) if
+      // the post was edited after the list call instead of overwriting the edit.
       const file = join(tmp, `${doc.id}.json`)
-      await writeFile(file, r.lexical)
-      await ghst([kind, 'update', doc.id, '--lexical-file', file], tmp)
+      await writeFile(file, JSON.stringify({ [key]: [{ lexical: r.lexical, updated_at: doc.updated_at }] }))
+      try {
+        await ghst(['api', `/${key}/${doc.id}/`, '-X', 'PUT', '--input', file], tmp)
+      } catch {
+        touched--
+        stale.push(doc.slug)
+        console.error(`${doc.slug}: not saved (edited during the run, or the save failed); rerun to retry`)
+      }
     }
     console.error(`${touched} of ${docs.length} ${key} ${dry ? 'would change' : 'updated'}.`)
+    if (stale.length) console.error(`Not saved: ${stale.join(', ')}`)
+    if (restricted)
+      console.error(`${restricted} members/email-only card(s) kept as HTML (code cards can't be restricted).`)
     if (legacyFound.length) {
       console.error(
         `\nHand-pasted ColorCode Pro embeds ${dry ? 'to check' : values.revert ? 'reverted' : 'converted'} (${legacyFound.length}):`,

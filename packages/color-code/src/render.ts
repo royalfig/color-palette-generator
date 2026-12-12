@@ -171,33 +171,49 @@ export async function renderCodeBlock(input: RenderInput, themes: ColorCodeTheme
     : block
 }
 
+/** A numeric character reference's character, or the reference unchanged if it isn't a valid code point. */
+const fromRef = (ref: string, cp: number) => (cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ref)
+
 const decodeEntities = (s: string) =>
   s
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (ref, hex) => fromRef(ref, parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (ref, dec) => fromRef(ref, parseInt(dec, 10)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, '&')
 
+/** Everything up to (not including) the next `end`: keeps a match inside one block. */
+const until = (end: string) => `((?:(?!${end})[\\s\\S])*)`
+
+const BLOCK =
+  '<div class="cc-code" data-cc="\\d+" data-lang="([^"]*)"[^>]*>' +
+  '<div class="cc-code-header"[^>]*>[^<]*</div>' +
+  `<pre\\b[^>]*><code>${until('</code>')}</code></pre></div>`
+const BARE_BLOCK = new RegExp(`^${BLOCK}$`)
+const CAPTIONED_BLOCK = new RegExp(
+  `^<figure class="cc-code-figure">${BLOCK}<figcaption class="cc-code-caption">${until('</figcaption>')}</figcaption></figure>$`,
+)
+
 /**
- * Recover the source of a block made by renderCodeBlock. Returns null for any
- * HTML that is not exactly one such block (hand-written embeds, legacy pasted
- * snippets), which callers then leave untouched.
+ * Recover the source of a block made by renderCodeBlock. The card must be
+ * exactly one block, optionally captioned: anything else in it (a note after
+ * the block, a second block) returns null, so the card is left untouched
+ * rather than rewritten without that content.
  */
 export function parseCodeBlock(html: string): Required<RenderInput> | null {
   const trimmed = html.trim()
-  const open = trimmed.match(
-    /^(?:<figure class="cc-code-figure">)?<div class="cc-code" data-cc="\d+" data-lang="([^"]*)"/,
-  )
-  if (!open) return null
-  const code = trimmed.match(/<pre\b[^>]*><code>([\s\S]*)<\/code><\/pre><\/div>/)
-  if (!code) return null
-  const caption = trimmed.match(/<figcaption class="cc-code-caption">([\s\S]*)<\/figcaption><\/figure>$/)
+  const bare = trimmed.match(BARE_BLOCK)
+  const captioned = bare ? null : trimmed.match(CAPTIONED_BLOCK)
+  const m = bare ?? captioned
+  if (!m) return null
   // Shiki emits one <span class="line"> per line joined by "\n"; strip the tags.
-  const text = decodeEntities(code[1].replace(/<[^>]+>/g, ''))
-  return { code: text, language: decodeEntities(open[1]), caption: caption?.[1] ?? '' }
+  return {
+    code: decodeEntities(m[2].replace(/<[^>]+>/g, '')),
+    language: decodeEntities(m[1]),
+    caption: captioned?.[3] ?? '',
+  }
 }
 
 /** Text of a Shiki <pre>: tags stripped, entities decoded. */
@@ -210,7 +226,7 @@ const preText = (inner: string) => decodeEntities(inner.replace(/<[^>]+>/g, ''))
  */
 function parseLegacySingle(html: string): Required<RenderInput> | null {
   const m = html.match(
-    /^<div class="cc-code"(?: data-lang="([^"]*)")?[^>]*>\s*<div\b[^>]*>([\s\S]*?)<\/div>\s*<pre\b[^>]*><code>([\s\S]*)<\/code><\/pre>\s*<\/div>$/,
+    /^<div class="cc-code"(?: data-lang="([^"]*)")?[^>]*>\s*<div\b[^>]*>([^<]*)<\/div>\s*<pre\b[^>]*><code>((?:(?!<\/code>)[\s\S])*)<\/code><\/pre>\s*<\/div>$/,
   )
   if (!m || /\bdata-cc=/.test(html.slice(0, html.indexOf('>')))) return null
   const label = preText(m[2]).trim()
