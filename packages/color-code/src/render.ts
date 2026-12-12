@@ -235,9 +235,10 @@ function parseLegacySingle(html: string): Required<RenderInput> | null {
 }
 
 /**
- * Recover the source of a hand-pasted ColorCode Pro embed with no data-cc:
- * either one single-scheme block, or a dual snippet (a .cc-light and a .cc-dark
- * copy of the same code in one card). Returns null for anything else, and for a
+ * Recover the source of a hand-pasted embed with no data-cc: one ColorCode Pro
+ * single-scheme block, a dual snippet (a .cc-light and a .cc-dark copy of the
+ * same code in one card, or .fs-light/.fs-dark), or an older s-code/fs-code
+ * embed. Returns null for anything else, and for a
  * dual snippet whose two copies disagree, which is left untouched.
  */
 export function parseLegacyCodeBlock(html: string): Required<RenderInput> | null {
@@ -251,5 +252,27 @@ export function parseLegacyCodeBlock(html: string): Required<RenderInput> | null
     if (!light || !dark || light.code !== dark.code) return null
     return light
   }
-  return parseLegacySingle(trimmed)
+  const fsDual = trimmed.match(
+    /^<div class="fs-light">\s*([\s\S]*?<\/pre>\s*<\/div>)\s*<\/div>\s*<div class="fs-dark">\s*([\s\S]*<\/pre>\s*<\/div>)\s*<\/div>$/,
+  )
+  if (fsDual) {
+    const light = parseNavEmbed(fsDual[1])
+    const dark = parseNavEmbed(fsDual[2])
+    if (!light || !dark || light.code !== dark.code) return null
+    return light
+  }
+  return parseLegacySingle(trimmed) ?? parseNavEmbed(trimmed)
+}
+
+/**
+ * An older embed from the site's previous highlighter: `<div class="s-code">`
+ * (or `fs-code`), a `-code-nav` header with the language in a <span> and a copy
+ * button, then Shiki's <pre>.
+ */
+function parseNavEmbed(html: string): Required<RenderInput> | null {
+  const m = html.match(
+    /^<div class="(f?s)-code">\s*<div class="\1-code-nav">\s*<span>([^<]*)<\/span>\s*<button\b[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>\s*<\/div>\s*<pre\b[^>]*><code>((?:(?!<\/code>)[\s\S])*)<\/code><\/pre>\s*<\/div>$/,
+  )
+  if (!m) return null
+  return { code: preText(m[3]), language: preText(m[2]).trim(), caption: '' }
 }

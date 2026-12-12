@@ -41,7 +41,8 @@ color-code css                             # the site stylesheet
   light/dark snippets, which become one block. Their code comes from the `<pre>` text and their language from
   `data-lang` (or the header label). `--dry-run` lists them separately so you can check them first, and `--revert` turns
   them into code cards. The webhook leaves them alone; only the CLI converts them. A dual snippet whose light and dark
-  copies differ is left alone.
+  copies differ is left alone. Older `s-code`/`fs-code` embeds from the site's previous highlighter (language in the
+  `-code-nav` header) are handled the same way.
 
 ## Markup
 
