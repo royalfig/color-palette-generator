@@ -17,8 +17,8 @@ interface ThemeContextType {
   activeTheme: CodeThemeOutput
   themePair: { light: CodeThemeOutput; dark: CodeThemeOutput }
   uiVarsPair: {
-    light: { css: string; palette: BaseColorData[] }
-    dark: { css: string; palette: BaseColorData[] }
+    light: { palette: BaseColorData[] }
+    dark: { palette: BaseColorData[] }
   }
   palette: BaseColorData[]
   mode: Mode
