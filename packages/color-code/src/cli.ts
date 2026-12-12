@@ -117,6 +117,7 @@ async function ghostCommand() {
   if (filters.length) listArgs.push('--filter', filters.join('+'))
   const tmp = await mkdtemp(join(tmpdir(), 'color-code-'))
   let touched = 0
+  const legacyFound: string[] = []
   try {
     const docs = (JSON.parse(await ghst(listArgs, tmp)) as Record<string, GhostDoc[]>)[key] ?? []
     for (const doc of docs) {
@@ -124,14 +125,23 @@ async function ghostCommand() {
       const r = await transformLexical(doc.lexical, themes, { revert: values.revert })
       if (!r.changed) continue
       touched++
-      const what = values.revert ? `${r.reverted} reverted` : `${r.converted} converted, ${r.rethemed} re-themed`
+      const what = values.revert
+        ? `${r.reverted} reverted`
+        : `${r.converted} converted, ${r.rethemed} re-themed, ${r.legacy.length} pasted embed(s)`
       console.error(`${dry ? '[dry-run] ' : ''}${doc.slug}: ${what}`)
+      for (const l of r.legacy) legacyFound.push(`  ${doc.slug} [${l.language || 'text'}] ${l.firstLine.slice(0, 70)}`)
       if (dry) continue
       const file = join(tmp, `${doc.id}.json`)
       await writeFile(file, r.lexical)
       await ghst([kind, 'update', doc.id, '--lexical-file', file], tmp)
     }
     console.error(`${touched} of ${docs.length} ${key} ${dry ? 'would change' : 'updated'}.`)
+    if (legacyFound.length) {
+      console.error(
+        `\nHand-pasted ColorCode Pro embeds ${dry ? 'to check' : values.revert ? 'reverted' : 'converted'} (${legacyFound.length}):`,
+      )
+      for (const line of legacyFound) console.error(line)
+    }
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
@@ -154,7 +164,9 @@ async function main() {
     case 'lexical': {
       const themes = values.revert ? null : createThemes(loadConfig())
       const r = await transformLexical(await readInput(arg), themes, { revert: values.revert })
-      console.error(`converted ${r.converted}, re-themed ${r.rethemed}, reverted ${r.reverted}`)
+      console.error(
+        `converted ${r.converted}, re-themed ${r.rethemed}, reverted ${r.reverted}, pasted embeds ${r.legacy.length}`,
+      )
       process.stdout.write(r.lexical + '\n')
       return
     }

@@ -97,7 +97,7 @@ export async function highlightGhostDoc(
   const got = await api<Record<Resource, GhostDoc[]>>(opts, `${resource}/${id}/?formats=lexical`)
   const doc = got[resource][0]
   if (!doc.lexical) {
-    return { lexical: '', converted: 0, rethemed: 0, reverted: 0, changed: false, slug: doc.slug }
+    return { lexical: '', converted: 0, rethemed: 0, reverted: 0, legacy: [], changed: false, slug: doc.slug }
   }
   const result = await transformLexical(doc.lexical, themes)
   if (result.changed) {

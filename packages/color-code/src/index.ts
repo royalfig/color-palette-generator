@@ -1,6 +1,6 @@
 export { createThemes, validateConfig, PALETTE_KINDS, PALETTE_STYLES } from './theme'
 export type { ColorCodeConfig, ColorCodeThemes, FrameColors } from './theme'
-export { renderCodeBlock, parseCodeBlock, MARKER_ATTR, MARKUP_VERSION } from './render'
+export { renderCodeBlock, parseCodeBlock, parseLegacyCodeBlock, MARKER_ATTR, MARKUP_VERSION } from './render'
 export type { RenderInput } from './render'
 export { transformLexical } from './lexical'
 export type { TransformOptions, TransformResult } from './lexical'

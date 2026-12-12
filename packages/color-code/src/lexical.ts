@@ -1,4 +1,4 @@
-import { parseCodeBlock, renderCodeBlock } from './render'
+import { parseCodeBlock, parseLegacyCodeBlock, renderCodeBlock } from './render'
 import type { ColorCodeThemes } from './theme'
 
 /** Minimal Lexical node shape: Ghost cards are flat objects with a `type`. */
@@ -35,6 +35,11 @@ export interface TransformResult {
   rethemed: number
   /** Color-code HTML cards turned back into code cards (revert mode). */
   reverted: number
+  /**
+   * Hand-pasted ColorCode Pro embeds (no data-cc) found and converted, or
+   * reverted. Listed separately so they can be checked by eye.
+   */
+  legacy: { language: string; firstLine: string }[]
   changed: boolean
 }
 
@@ -61,6 +66,9 @@ function walk(node: LexicalNode, visit: (n: LexicalNode, parent: LexicalNode[], 
  * second run with the same settings reports `changed: false`, which is what
  * keeps the webhook from looping on its own edits.
  *
+ * Hand-pasted ColorCode Pro embeds (no data-cc, including old dual light/dark
+ * snippets) are recovered the same way and re-rendered, or reverted.
+ *
  * Revert: color-code HTML cards become `codeblock` cards again.
  */
 export async function transformLexical(
@@ -75,12 +83,27 @@ export async function transformLexical(
   let converted = 0
   let rethemed = 0
   let reverted = 0
+  const legacy: TransformResult['legacy'] = []
+  const noteLegacy = (p: { language: string; code: string }) =>
+    legacy.push({
+      language: p.language,
+      firstLine:
+        p.code
+          .split('\n')
+          .find(l => l.trim())
+          ?.trim() ?? '',
+    })
 
   walk(doc.root, (node, siblings, i) => {
     if (options.revert) {
       if (node.type !== 'html') return
-      const parsed = parseCodeBlock((node as HtmlNode).html)
-      if (!parsed) return
+      const html = (node as HtmlNode).html
+      let parsed = parseCodeBlock(html)
+      if (!parsed) {
+        parsed = parseLegacyCodeBlock(html)
+        if (!parsed) return
+        noteLegacy(parsed)
+      }
       const card: CodeBlockNode = {
         type: 'codeblock',
         version: 1,
@@ -107,7 +130,18 @@ export async function transformLexical(
     } else if (node.type === 'html') {
       const card = node as HtmlNode
       const parsed = parseCodeBlock(card.html)
-      if (!parsed) return
+      if (!parsed) {
+        // A hand-pasted embed from the UI: re-render it as a marked block.
+        const old = parseLegacyCodeBlock(card.html)
+        if (!old) return
+        noteLegacy(old)
+        jobs.push(
+          renderCodeBlock(old, themes!).then(html => {
+            siblings[i] = { ...card, html }
+          }),
+        )
+        return
+      }
       jobs.push(
         renderCodeBlock(parsed, themes!).then(html => {
           if (html === card.html) return
@@ -119,6 +153,6 @@ export async function transformLexical(
   })
 
   await Promise.all(jobs)
-  const changed = converted + rethemed + reverted > 0
-  return { lexical: changed ? JSON.stringify(doc) : lexical, converted, rethemed, reverted, changed }
+  const changed = converted + rethemed + reverted + (options.revert ? 0 : legacy.length) > 0
+  return { lexical: changed ? JSON.stringify(doc) : lexical, converted, rethemed, reverted, legacy, changed }
 }

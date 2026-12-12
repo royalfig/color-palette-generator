@@ -199,3 +199,41 @@ export function parseCodeBlock(html: string): Required<RenderInput> | null {
   const text = decodeEntities(code[1].replace(/<[^>]+>/g, ''))
   return { code: text, language: decodeEntities(open[1]), caption: caption?.[1] ?? '' }
 }
+
+/** Text of a Shiki <pre>: tags stripped, entities decoded. */
+const preText = (inner: string) => decodeEntities(inner.replace(/<[^>]+>/g, ''))
+
+/**
+ * One hand-pasted single-scheme embed from the ColorCode Pro UI (before
+ * data-cc existed): `<div class="cc-code" data-lang="…" style="…">`, an
+ * unclassed header div with the language label, then Shiki's <pre>.
+ */
+function parseLegacySingle(html: string): Required<RenderInput> | null {
+  const m = html.match(
+    /^<div class="cc-code"(?: data-lang="([^"]*)")?[^>]*>\s*<div\b[^>]*>([\s\S]*?)<\/div>\s*<pre\b[^>]*><code>([\s\S]*)<\/code><\/pre>\s*<\/div>$/,
+  )
+  if (!m || /\bdata-cc=/.test(html.slice(0, html.indexOf('>')))) return null
+  const label = preText(m[2]).trim()
+  const language = decodeEntities(m[1] ?? '').trim() || label
+  return { code: preText(m[3]), language, caption: '' }
+}
+
+/**
+ * Recover the source of a hand-pasted ColorCode Pro embed with no data-cc:
+ * either one single-scheme block, or a dual snippet (a .cc-light and a .cc-dark
+ * copy of the same code in one card). Returns null for anything else, and for a
+ * dual snippet whose two copies disagree, which is left untouched.
+ */
+export function parseLegacyCodeBlock(html: string): Required<RenderInput> | null {
+  const trimmed = html.trim()
+  const dual = trimmed.match(
+    /^<div class="cc-light">\s*([\s\S]*?<\/pre>\s*<\/div>)\s*<\/div>\s*<div class="cc-dark">\s*([\s\S]*<\/pre>\s*<\/div>)\s*<\/div>$/,
+  )
+  if (dual) {
+    const light = parseLegacySingle(dual[1])
+    const dark = parseLegacySingle(dual[2])
+    if (!light || !dark || light.code !== dark.code) return null
+    return light
+  }
+  return parseLegacySingle(trimmed)
+}
