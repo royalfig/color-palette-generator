@@ -56,7 +56,18 @@ See terminal documentation for how to load a custom theme.
 
 ## Code Snippets
 
-Get HTML color-encoded code snippets for your blog post.
+Get HTML color-encoded code snippets for your blog post or newsletter.
 
-1. Enable snippet mode in the Settings menu. Download the base CSS and JS and add them to your site.
-1. Copy the code snippet and add it to your post.
+1. Enable snippet mode in the Settings menu.
+1. Copy the code snippet and add it to your post. It needs no CSS:
+   - Browsers show it light or dark to match the reader's system setting.
+   - Email clients show it dark.
+1. Optional: download the base JS (adds a copy button) and CSS (styles that button).
+
+To make snippets follow your site's own dark-mode toggle instead of the system setting, set `--cc-scheme` (`light`,
+`dark`, or `light dark`) in your site's CSS. For example, `.dark { --cc-scheme: dark; }`. Snippet fonts can be adjusted
+the same way with `--cc-font-family`, `--cc-font-size`, `--cc-line-height` and `--cc-label-size`.
+
+To highlight a whole Ghost site, or highlight posts automatically when they're published, see
+[`packages/color-code`](../../packages/color-code) (CLI) and [`apps/color-code-webhook`](../color-code-webhook). They
+produce the same snippets.
