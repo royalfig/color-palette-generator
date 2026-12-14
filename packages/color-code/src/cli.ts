@@ -124,7 +124,6 @@ async function ghostCommand() {
   let touched = 0
   const stale: string[] = []
   let restricted = 0
-  const legacyFound: string[] = []
   try {
     const docs = (JSON.parse(await ghst(listArgs, tmp)) as Record<string, GhostDoc[]>)[key] ?? []
     // Never write outside an explicit --slug list, whatever the filter matched.
@@ -145,11 +144,8 @@ async function ghostCommand() {
       }
       if (!r.changed) continue
       touched++
-      const what = values.revert
-        ? `${r.reverted} reverted`
-        : `${r.converted} converted, ${r.rethemed} re-themed, ${r.legacy.length} pasted embed(s)`
+      const what = values.revert ? `${r.reverted} reverted` : `${r.converted} converted, ${r.rethemed} re-themed`
       console.error(`${dry ? '[dry-run] ' : ''}${doc.slug}: ${what}`)
-      for (const l of r.legacy) legacyFound.push(`  ${doc.slug} [${l.language || 'text'}] ${l.firstLine.slice(0, 70)}`)
       if (dry) continue
       // Save with the updated_at we read, so Ghost rejects the write (409) if
       // the post was edited after the list call instead of overwriting the edit.
@@ -167,12 +163,6 @@ async function ghostCommand() {
     if (stale.length) console.error(`Not saved: ${stale.join(', ')}`)
     if (restricted)
       console.error(`${restricted} members/email-only card(s) kept as HTML (code cards can't be restricted).`)
-    if (legacyFound.length) {
-      console.error(
-        `\nHand-pasted ColorCode Pro embeds ${dry ? 'to check' : values.revert ? 'reverted' : 'converted'} (${legacyFound.length}):`,
-      )
-      for (const line of legacyFound) console.error(line)
-    }
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
@@ -195,9 +185,7 @@ async function main() {
     case 'lexical': {
       const themes = values.revert ? null : createThemes(loadConfig())
       const r = await transformLexical(await readInput(arg), themes, { revert: values.revert })
-      console.error(
-        `converted ${r.converted}, re-themed ${r.rethemed}, reverted ${r.reverted}, pasted embeds ${r.legacy.length}`,
-      )
+      console.error(`converted ${r.converted}, re-themed ${r.rethemed}, reverted ${r.reverted}`)
       process.stdout.write(r.lexical + '\n')
       return
     }

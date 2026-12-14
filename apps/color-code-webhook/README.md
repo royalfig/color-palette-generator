@@ -25,8 +25,6 @@ A Cloudflare Worker that highlights a Ghost post's code cards whenever the post 
 
 - Use `pnpm run deploy`, not `pnpm deploy` (that's pnpm's own built-in command). The scripts build the workspace
   packages the Worker imports first, so a fresh clone deploys without a separate build.
-- Hand-pasted ColorCode Pro embeds are **not** converted by the Worker. Convert them with a reviewed CLI run
-  (`color-code ghost --dry-run`, then `color-code ghost`).
 
 - Each request gets a 202 immediately (Ghost waits at most 2s) and the work runs in `waitUntil`. Results are in the
   Worker logs.

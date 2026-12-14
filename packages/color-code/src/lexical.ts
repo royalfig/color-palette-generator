@@ -1,4 +1,4 @@
-import { parseCodeBlock, parseLegacyCodeBlock, renderCodeBlock } from './render'
+import { parseCodeBlock, renderCodeBlock } from './render'
 import type { ColorCodeThemes } from './theme'
 
 /** Minimal Lexical node shape: Ghost cards are flat objects with a `type`. */
@@ -40,22 +40,12 @@ export interface TransformResult {
    * (members or email only), which a code card can't carry.
    */
   skippedRestricted: number
-  /**
-   * Hand-pasted ColorCode Pro embeds (no data-cc) found and converted, or
-   * reverted. Listed separately so they can be checked by eye.
-   */
-  legacy: { language: string; firstLine: string }[]
   changed: boolean
 }
 
 export interface TransformOptions {
   /** Turn color-code HTML cards back into plain Ghost code cards. */
   revert?: boolean
-  /**
-   * Also convert (or revert) hand-pasted ColorCode Pro embeds. Default true.
-   * The webhook passes false: those are converted only by a reviewed CLI run.
-   */
-  legacy?: boolean
 }
 
 /** Key-order-independent JSON, for comparing visibility settings. */
@@ -108,34 +98,17 @@ export async function transformLexical(
   let rethemed = 0
   let reverted = 0
   let skippedRestricted = 0
-  const useLegacy = options.legacy ?? true
-  const legacy: TransformResult['legacy'] = []
-  const noteLegacy = (p: { language: string; code: string }) =>
-    legacy.push({
-      language: p.language,
-      firstLine:
-        p.code
-          .split('\n')
-          .find(l => l.trim())
-          ?.trim() ?? '',
-    })
 
   walk(doc.root, (node, siblings, i) => {
     if (options.revert) {
       if (node.type !== 'html') return
       const html = (node as HtmlNode).html
-      let parsed = parseCodeBlock(html)
-      let isLegacy = false
-      if (!parsed && useLegacy) {
-        parsed = parseLegacyCodeBlock(html)
-        isLegacy = true
-      }
+      const parsed = parseCodeBlock(html)
       if (!parsed) return
       if (!isPublic(node)) {
         skippedRestricted++
         return
       }
-      if (isLegacy) noteLegacy(parsed)
       const card: CodeBlockNode = {
         type: 'codeblock',
         version: 1,
@@ -162,18 +135,7 @@ export async function transformLexical(
     } else if (node.type === 'html') {
       const card = node as HtmlNode
       const parsed = parseCodeBlock(card.html)
-      if (!parsed) {
-        // A hand-pasted embed from the UI: re-render it as a marked block.
-        const old = useLegacy ? parseLegacyCodeBlock(card.html) : null
-        if (!old) return
-        noteLegacy(old)
-        jobs.push(
-          renderCodeBlock(old, themes!).then(html => {
-            siblings[i] = { ...card, html }
-          }),
-        )
-        return
-      }
+      if (!parsed) return
       jobs.push(
         renderCodeBlock(parsed, themes!).then(html => {
           if (html === card.html) return
@@ -185,14 +147,13 @@ export async function transformLexical(
   })
 
   await Promise.all(jobs)
-  const changed = converted + rethemed + reverted + (options.revert ? 0 : legacy.length) > 0
+  const changed = converted + rethemed + reverted > 0
   return {
     lexical: changed ? JSON.stringify(doc) : lexical,
     converted,
     rethemed,
     reverted,
     skippedRestricted,
-    legacy,
     changed,
   }
 }
